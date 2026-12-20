@@ -275,3 +275,33 @@ class OpenSSHAuthStrategy_:
             keys = list(strat.get_pubkeys())
             # Order check!
             assert [x.pkey for x in keys] == expected_keys
+
+        def prioritizes_and_deduplicates_agent_key_matching_first_config_key(
+            self, fake
+        ):
+            class FaKey(PKey):
+                def __init__(self, name):
+                    self._name = name
+                    self.public_blob = None
+
+                @property
+                def _fields(self):
+                    return [self._name, self.public_blob]
+
+                @property
+                def fingerprint(self):
+                    return self._name
+
+            first_conf_key = FaKey("first-conf.key")
+            other_agent_key = FaKey("agent-only.key")
+            keys_by_name = {
+                "first-conf.key": first_conf_key,
+            }
+            fake.PKey.from_path.side_effect = keys_by_name.__getitem__
+            fake.Agent.return_value.get_keys.return_value = [
+                other_agent_key,
+                first_conf_key,
+            ]
+            strat = _strategy(ssh_keys=["first-conf.key"])
+            keys = list(strat.get_pubkeys())
+            assert [x.pkey for x in keys] == [first_conf_key, other_agent_key]
