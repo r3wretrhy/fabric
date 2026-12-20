@@ -112,6 +112,26 @@ class Executor_:
                 with raises(NothingToDo):
                     _execute(remainder="whatever")
 
+            def works_alongside_tasks_and_pre_post_when_hosts_given(self):
+                post = Mock()
+                _, executor = _get_executor(
+                    hosts_flag="host1,host2",
+                    post=Task(post),
+                    remainder="uname -a",
+                )
+                calls = executor.expand_calls(executor.normalize(["mytask"]))
+                # 2 host-parameterized calls for mytask + 1 post + 2 remainder
+                assert len(calls) == 5
+                assert [c.init_kwargs["host"] for c in calls[:2]] == [
+                    "host1",
+                    "host2",
+                ]
+                assert calls[2].task.body is post
+                assert [c.init_kwargs["host"] for c in calls[3:]] == [
+                    "host1",
+                    "host2",
+                ]
+
             def creates_anonymous_call_per_host(self):
                 # TODO: annoying to do w/o mucking around w/ our Executor class
                 # more, and that stuff wants to change semi soon anyways when
